@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <string>
 #include "oqpi/platform.hpp"
 #include "oqpi/error_handling.hpp"
 
@@ -311,6 +312,21 @@ namespace oqpi {
             SetThreadDescription(handle, wname);
         }
         //------------------------------------------------------------------------------------------
+        static std::string get_name(native_handle_type handle)
+        {
+            auto name   = std::string{};
+            auto pwName = PWSTR{ nullptr };
+            if (SUCCEEDED(GetThreadDescription(handle, &pwName)))
+            {
+                auto convertedChars = size_t{0};
+                char buffer[256] = {0};
+                wcstombs_s(&convertedChars, buffer, pwName, _TRUNCATE);
+                name = buffer;
+                LocalFree(pwName);
+            }
+            return name;
+        }
+        //------------------------------------------------------------------------------------------
 
 
         //------------------------------------------------------------------------------------------
@@ -358,6 +374,11 @@ namespace oqpi {
         inline void set_name(const char *name)
         {
             win_thread::set_name(GetCurrentThread(), name);
+        }
+        //------------------------------------------------------------------------------------------
+        inline std::string get_name()
+        {
+            return win_thread::get_name(GetCurrentThread());
         }
         //------------------------------------------------------------------------------------------
         template<typename _Rep, typename _Period>

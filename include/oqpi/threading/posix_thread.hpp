@@ -5,6 +5,7 @@
 #include <unistd.h>
 #include <math.h>
 #include <cstring>
+#include <string>
 #include <sys/resource.h>
 
 #include "oqpi/platform.hpp"
@@ -341,12 +342,32 @@ namespace oqpi {
         //------------------------------------------------------------------------------------------
         static void set_name(native_handle_type handle, const char *name)
         {
-            const auto error = pthread_setname_np(handle, name);
+            // The system keeps the first characters only, the thread keeps its whole name.
+            if (pthread_equal(handle, pthread_self()))
+            {
+                current_name() = name;
+            }
+
+            char nativeName[max_native_name_length + 1] = {0};
+            strncpy(nativeName, name, max_native_name_length);
+
+            const auto error = pthread_setname_np(handle, nativeName);
             if(error != 0)
             {
-                // Name must be max 16 characters long.
-                oqpi_warning("Unable to set name for thread. Know that name may be max 16 characters long. error code %d", error);
+                oqpi_warning("Unable to set name for thread. error code %d", error);
             }
+        }
+        //------------------------------------------------------------------------------------------
+        static std::string get_name(native_handle_type handle)
+        {
+            if (pthread_equal(handle, pthread_self()) && !current_name().empty())
+            {
+                return current_name();
+            }
+
+            char nativeName[max_native_name_length + 1] = {0};
+            pthread_getname_np(handle, nativeName, sizeof(nativeName));
+            return nativeName;
         }
         //------------------------------------------------------------------------------------------
 
@@ -364,6 +385,15 @@ namespace oqpi {
         //------------------------------------------------------------------------------------------
 
     private:
+        //------------------------------------------------------------------------------------------
+        static constexpr size_t max_native_name_length = 15;
+
+        //------------------------------------------------------------------------------------------
+        static std::string& current_name()
+        {
+            static thread_local std::string name;
+            return name;
+        }
         //------------------------------------------------------------------------------------------
         static inline int get_min_priority()
         {
@@ -398,6 +428,11 @@ namespace oqpi {
         inline void set_name(const char *name)
         {
             posix_thread::set_name(pthread_self(), name);
+        }
+        //------------------------------------------------------------------------------------------
+        inline std::string get_name()
+        {
+            return posix_thread::get_name(pthread_self());
         }
         //------------------------------------------------------------------------------------------
         template<typename _Rep, typename _Period>

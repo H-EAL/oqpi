@@ -49,3 +49,17 @@ TEST_CASE("Threading.", "[threading]")
      REQUIRE(t.joinable() == true);
      t.join();
 }
+
+TEST_CASE("Thread name.", "[threading]")
+{
+    const auto name = std::string("A thread with a rather long name");
+    auto readName   = std::string{};
+
+    auto t = oqpi::thread(name, [&readName]()
+    {
+        readName = oqpi::this_thread::get_name();
+    });
+    t.join();
+
+    CHECK(readName == name);
+}
